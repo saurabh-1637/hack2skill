@@ -301,6 +301,13 @@ describe('CampusMind Frontend Components', () => {
     );
 
     const saveButtons = screen.getAllByRole('button', { name: /^save$/i });
+    const firstLeadInput = screen.getByLabelText(/lead title for it support/i);
+    fireEvent.change(firstLeadInput, { target: { value: 'A' } });
+    fireEvent.click(saveButtons[0]);
+    expect(await screen.findByRole('status')).toHaveTextContent(/at least 2 characters/i);
+    expect(onSaveDepartment).not.toHaveBeenCalled();
+
+    fireEvent.change(firstLeadInput, { target: { value: 'Campus Network Lead' } });
     fireEvent.click(saveButtons[0]);
     await waitFor(() => {
       expect(onSaveDepartment).toHaveBeenCalledWith('dept_it_support', 8, 'Campus Network Lead');

@@ -222,11 +222,12 @@ describe('Decision Engine — Priority, Routing, Categorization, and Duplicates'
     expect(dept.department).toBe('Infrastructure');
   });
 
-  it('formats Gemini HTTP errors into concise operator diagnostics', () => {
+  it('formats Gemini HTTP and timeout errors into concise operator diagnostics', () => {
     expect(formatGeminiErrorReason(new Error('503 UNAVAILABLE: high demand'))).toContain('high demand (503)');
     expect(formatGeminiErrorReason(new Error('403 PERMISSION_DENIED: API_KEY_INVALID'))).toContain(
       'Settings > Secrets'
     );
     expect(formatGeminiErrorReason(new Error('429 RESOURCE_EXHAUSTED'))).toContain('429');
+    expect(formatGeminiErrorReason(new Error('Gemini request timed out (ETIMEDOUT)'))).toContain('timed out');
   });
 });

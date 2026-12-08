@@ -176,6 +176,7 @@ export function AppShell({
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-drawer"
               aria-label="Open navigation menu"
               className="neo-btn p-2 rounded-xl text-slate-700 cursor-pointer"
             >
@@ -198,6 +199,7 @@ export function AppShell({
 
       {mobileMenuOpen && (
         <div
+          id="mobile-nav-drawer"
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation menu"

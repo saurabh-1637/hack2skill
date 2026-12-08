@@ -40,13 +40,18 @@ export function SettingsPage({
 
   async function handleSaveDept(dept: DepartmentConfig) {
     const draft = getDraft(dept);
+    const trimmedLead = (draft.leadTitle.trim() || dept.leadTitle).trim();
+    if (trimmedLead.length < 2) {
+      setFeedback('Department lead title must be at least 2 characters.');
+      return;
+    }
     setSavingDeptId(dept.id);
     setFeedback(null);
     try {
       await onSaveDepartment(
         dept.id,
         Math.max(1, Math.min(720, Number(draft.slaHours) || dept.slaHours)),
-        draft.leadTitle.trim() || dept.leadTitle
+        trimmedLead.slice(0, 100)
       );
       setFeedback(`Updated SLA target for ${dept.name}.`);
     } catch (err) {

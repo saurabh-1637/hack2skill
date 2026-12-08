@@ -55,10 +55,11 @@ export function isGeminiConfigured(): boolean {
 
 const PRIMARY_GEMINI_MODEL = 'gemini-4-hydrogen';
 const SECONDARY_GEMINI_MODEL = 'gemini-3.1-flash-lite';
+const GEMINI_CALL_TIMEOUT_MS = 10_000;
 
 function isTransientGeminiError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
-  return /503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|ECONNRESET|ETIMEDOUT|fetch failed/i.test(
+  return /503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|ECONNRESET|ETIMEDOUT|timeout|timed out|fetch failed/i.test(
     msg
   );
 }
@@ -74,10 +75,29 @@ export function formatGeminiErrorReason(err: unknown): string {
   if (/UNAVAILABLE|\b503\b|high demand/i.test(raw)) {
     return 'Gemini service is temporarily experiencing high demand (503); deterministic rule engine applied.';
   }
+  if (/timeout|timed out|ETIMEDOUT/i.test(raw)) {
+    return 'Gemini request timed out under load; deterministic rule engine applied.';
+  }
   if (/NOT_FOUND|\b404\b/i.test(raw)) {
     return 'Configured Gemini model is unavailable (404); deterministic rule engine applied.';
   }
   return `Gemini unavailable (${raw.slice(0, 100)}); deterministic rule engine applied.`;
+}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Gemini request timed out (ETIMEDOUT)')), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
 }
 
 async function generateWithRetryAndFallback(
@@ -91,16 +111,29 @@ async function generateWithRetryAndFallback(
   ];
 
   let lastError: unknown;
-  for (const attempt of attempts) {
+  for (let i = 0; i < attempts.length; i += 1) {
+    const attempt = attempts[i];
     if (attempt.delayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, attempt.delayMs));
     }
     try {
-      return await ai.models.generateContent(buildParams(attempt.model));
+      return await withTimeout(
+        ai.models.generateContent(buildParams(attempt.model)),
+        GEMINI_CALL_TIMEOUT_MS
+      );
     } catch (err) {
       lastError = err;
       if (!isTransientGeminiError(err)) {
         throw err;
+      }
+      // If primary timed out once, skip duplicate primary wait and failover directly to secondary model
+      if (
+        i === 0 &&
+        attempt.model === PRIMARY_GEMINI_MODEL &&
+        err instanceof Error &&
+        err.message.includes('ETIMEDOUT')
+      ) {
+        i = 1;
       }
     }
   }

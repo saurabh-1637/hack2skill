@@ -1,5 +1,19 @@
-import { collection, doc, serverTimestamp, Timestamp, writeBatch } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import {
+  collection,
+  doc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  Timestamp,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  clearSampleIssuesFromFirestore,
+  db,
+  handleFirestoreError,
+  OperationType,
+} from './firebase';
 
 const SAMPLE_DEPARTMENTS = [
   {
@@ -46,10 +60,9 @@ const SAMPLE_DEPARTMENTS = [
   },
 ] as const;
 
-const now = Date.now();
-const hoursAgo = (h: number) => Timestamp.fromMillis(now - h * 3600 * 1000);
-
-const SAMPLE_ISSUES = [
+function buildSampleIssues(baseNowMs: number) {
+  const hoursAgo = (h: number) => Timestamp.fromMillis(baseNowMs - h * 3600 * 1000);
+  return [
   {
     id: 'sample_iss_01',
     title: 'Main electrical breaker tripping repeatedly in Engineering Block A',
@@ -269,20 +282,30 @@ const SAMPLE_ISSUES = [
     createdAt: hoursAgo(3),
     updatedAt: hoursAgo(3),
   },
-];
+  ];
+}
 
 export async function seedSampleCampusData(): Promise<number> {
+  // Remove previous sample docs first so restoring never collides with immutable history or closed-ticket update rules
+  await clearSampleIssuesFromFirestore();
+
+  const existingDeptsSnap = await getDocs(query(collection(db, 'departments'), limit(10)));
+  const existingDeptIds = new Set(existingDeptsSnap.docs.map((d) => d.id));
+  const sampleIssues = buildSampleIssues(Date.now());
+
   const batch = writeBatch(db);
 
   for (const dept of SAMPLE_DEPARTMENTS) {
-    batch.set(doc(db, 'departments', dept.id), {
-      ...dept,
-      coverageAreas: [...dept.coverageAreas],
-      updatedAt: serverTimestamp(),
-    });
+    if (!existingDeptIds.has(dept.id)) {
+      batch.set(doc(db, 'departments', dept.id), {
+        ...dept,
+        coverageAreas: [...dept.coverageAreas],
+        updatedAt: serverTimestamp(),
+      });
+    }
   }
 
-  for (const issue of SAMPLE_ISSUES) {
+  for (const issue of sampleIssues) {
     batch.set(doc(db, 'issues', issue.id), {
       ...issue,
       createdAt: issue.createdAt,
@@ -327,21 +350,26 @@ export async function seedSampleCampusData(): Promise<number> {
 
   batch.set(doc(db, 'system', 'workspace'), {
     seeded: true,
-    sampleCount: SAMPLE_ISSUES.length,
+    sampleCount: sampleIssues.length,
     updatedAt: serverTimestamp(),
   });
 
   try {
     await batch.commit();
-    return SAMPLE_ISSUES.length;
+    return sampleIssues.length;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'issues');
   }
 }
 
 export async function ensureDepartmentsExist(): Promise<void> {
+  const existingDeptsSnap = await getDocs(query(collection(db, 'departments'), limit(10)));
+  const existingDeptIds = new Set(existingDeptsSnap.docs.map((d) => d.id));
+  const missing = SAMPLE_DEPARTMENTS.filter((dept) => !existingDeptIds.has(dept.id));
+  if (missing.length === 0) return;
+
   const batch = writeBatch(db);
-  for (const dept of SAMPLE_DEPARTMENTS) {
+  for (const dept of missing) {
     batch.set(doc(collection(db, 'departments'), dept.id), {
       ...dept,
       coverageAreas: [...dept.coverageAreas],

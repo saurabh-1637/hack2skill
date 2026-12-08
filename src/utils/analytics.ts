@@ -209,6 +209,13 @@ export function computeLocationHotspots(issues: CampusIssue[]) {
   return [...map.values()].sort((a, b) => b.total - a.total);
 }
 
+function toLocalDayKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export function computeDailyTrends(issues: CampusIssue[]) {
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const buckets = new Map<string, { label: string; submitted: number; resolved: number; unresolved: number }>();
@@ -217,7 +224,7 @@ export function computeDailyTrends(issues: CampusIssue[]) {
   for (let offset = 6; offset >= 0; offset -= 1) {
     const d = new Date(today);
     d.setDate(today.getDate() - offset);
-    const key = d.toISOString().slice(0, 10);
+    const key = toLocalDayKey(d);
     buckets.set(key, {
       label: `${dayNames[d.getDay()]} ${d.getDate()}`,
       submitted: 0,
@@ -227,7 +234,9 @@ export function computeDailyTrends(issues: CampusIssue[]) {
   }
 
   for (const issue of issues) {
-    const createdKey = issue.createdAt.slice(0, 10);
+    const createdDate = new Date(issue.createdAt);
+    if (!Number.isFinite(createdDate.getTime())) continue;
+    const createdKey = toLocalDayKey(createdDate);
     const bucket = buckets.get(createdKey);
     if (bucket) {
       bucket.submitted += 1;
