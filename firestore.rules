@@ -1,0 +1,274 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared validation primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'Infrastructure',
+        'Electricity',
+        'Internet and Wi-Fi',
+        'Classroom equipment',
+        'Laboratory',
+        'Cleaning',
+        'Safety',
+        'Other'
+      ];
+    }
+
+    function isValidUrgency(u) {
+      return u in ['Low', 'Medium', 'High', 'Critical'];
+    }
+
+    function isValidScope(s) {
+      return s in [
+        'Individual',
+        'Classroom / Lab',
+        'Entire Floor',
+        'Whole Building / Campus'
+      ];
+    }
+
+    function isValidStatus(st) {
+      return st in [
+        'Submitted',
+        'Under Review',
+        'Assigned',
+        'In Progress',
+        'Resolved',
+        'Closed'
+      ];
+    }
+
+    function isValidDepartment(dept) {
+      return dept in [
+        'IT Support',
+        'Electrical Maintenance',
+        'Infrastructure',
+        'Housekeeping',
+        'Laboratory Management',
+        'Administration'
+      ];
+    }
+
+    function isValidDuplicateList(listVal) {
+      return listVal is list && listVal.size() <= 5 && (
+        listVal.size() == 0 || (
+          listVal[0] is map &&
+          listVal[0].keys().hasAll(['issueId', 'title', 'similarity']) &&
+          listVal[0].keys().hasOnly(['issueId', 'title', 'location', 'status', 'similarity']) &&
+          listVal[0].issueId is string && listVal[0].issueId.size() <= 64 &&
+          listVal[0].title is string && listVal[0].title.size() <= 140 &&
+          listVal[0].similarity is number && listVal[0].similarity >= 0 && listVal[0].similarity <= 1
+        )
+      );
+    }
+
+    function isValidIssue(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'location', 'category', 'reportedCategory',
+          'urgency', 'affectedScope', 'priority', 'priorityScore', 'priorityRationale',
+          'status', 'assignedDepartment', 'recommendedDepartment', 'aiSummary',
+          'aiRecommendation', 'analysisSource', 'duplicateCandidates',
+          'duplicateReviewStatus', 'resolutionNotes', 'dataOrigin',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'location', 'category', 'reportedCategory',
+          'urgency', 'affectedScope', 'priority', 'priorityScore', 'priorityRationale',
+          'status', 'assignedDepartment', 'recommendedDepartment', 'aiSummary',
+          'aiRecommendation', 'analysisSource', 'duplicateCandidates',
+          'duplicateReviewStatus', 'linkedDuplicateId', 'resolutionNotes',
+          'attachmentName', 'attachmentMimeType', 'dataOrigin',
+          'createdAt', 'updatedAt', 'resolvedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() >= 5 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() >= 15 && data.description.size() <= 2500 &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 120 &&
+        isValidCategory(data.category) &&
+        isValidCategory(data.reportedCategory) &&
+        isValidUrgency(data.urgency) &&
+        isValidScope(data.affectedScope) &&
+        isValidUrgency(data.priority) &&
+        data.priorityScore is number && data.priorityScore >= 0 && data.priorityScore <= 100 &&
+        data.priorityRationale is string && data.priorityRationale.size() <= 500 &&
+        isValidStatus(data.status) &&
+        isValidDepartment(data.assignedDepartment) &&
+        isValidDepartment(data.recommendedDepartment) &&
+        data.aiSummary is string && data.aiSummary.size() <= 500 &&
+        data.aiRecommendation is string && data.aiRecommendation.size() <= 1000 &&
+        data.analysisSource in ['gemini', 'fallback'] &&
+        isValidDuplicateList(data.duplicateCandidates) &&
+        data.duplicateReviewStatus in ['none', 'pending_review', 'confirmed_unique', 'linked_duplicate'] &&
+        (!('linkedDuplicateId' in data) || (data.linkedDuplicateId is string && data.linkedDuplicateId.size() <= 64)) &&
+        data.resolutionNotes is string && data.resolutionNotes.size() <= 1500 &&
+        (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 160)) &&
+        (!('attachmentMimeType' in data) || (data.attachmentMimeType is string && data.attachmentMimeType.size() <= 64)) &&
+        data.dataOrigin in ['user', 'sample'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (!('resolvedAt' in data) || data.resolvedAt is timestamp);
+    }
+
+    function isValidDepartmentDoc(data) {
+      return data.keys().hasAll(['id', 'name', 'leadTitle', 'slaHours', 'coverageAreas', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'leadTitle', 'slaHours', 'coverageAreas', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidDepartment(data.name) &&
+        data.leadTitle is string && data.leadTitle.size() >= 2 && data.leadTitle.size() <= 100 &&
+        data.slaHours is number && data.slaHours >= 1 && data.slaHours <= 720 &&
+        data.coverageAreas is list && data.coverageAreas.size() <= 12 &&
+        (data.coverageAreas.size() == 0 || (data.coverageAreas[0] is string && data.coverageAreas[0].size() <= 120)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHistoryEntry(data) {
+      return data.keys().hasAll(['id', 'issueId', 'action', 'note', 'actorLabel', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'issueId', 'action', 'fromStatus', 'toStatus', 'department', 'note', 'actorLabel', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.issueId) &&
+        data.action is string && data.action.size() >= 3 && data.action.size() <= 80 &&
+        (!('fromStatus' in data) || (data.fromStatus is string && data.fromStatus.size() <= 40)) &&
+        (!('toStatus' in data) || (data.toStatus is string && data.toStatus.size() <= 40)) &&
+        (!('department' in data) || (data.department is string && data.department.size() <= 80)) &&
+        data.note is string && data.note.size() <= 600 &&
+        data.actorLabel is string && data.actorLabel.size() >= 2 && data.actorLabel.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'issueId', 'title', 'message', 'severity', 'department', 'read', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'issueId', 'title', 'message', 'severity', 'department', 'read', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.issueId) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.message is string && data.message.size() >= 3 && data.message.size() <= 400 &&
+        data.severity in ['info', 'warning', 'critical'] &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 80 &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSystemState(data) {
+      return data.keys().hasAll(['seeded', 'sampleCount', 'updatedAt']) &&
+        data.keys().hasOnly(['seeded', 'sampleCount', 'updatedAt']) &&
+        data.seeded is bool &&
+        data.sampleCount is number && data.sampleCount >= 0 && data.sampleCount <= 50 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Connection test document (startup check)
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // Issues collection (open demonstration campus operations model — no PII stored)
+    match /issues/{issueId} {
+      allow get: if isValidId(issueId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidId(issueId) &&
+        isValidIssue(incoming()) &&
+        incoming().id == issueId &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().dataOrigin == 'user' && incoming().createdAt == request.time) ||
+          (incoming().dataOrigin == 'sample' && incoming().createdAt <= request.time)
+        );
+      allow update: if isValidId(issueId) &&
+        isValidIssue(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().dataOrigin == existing().dataOrigin &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (existing().status != 'Closed' || incoming().status == 'Under Review') &&
+        (
+          // Action 1: Status & resolution update
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNotes', 'updatedAt', 'resolvedAt']) ||
+          // Action 2: Department assignment & status update
+          incoming().diff(existing()).affectedKeys().hasOnly(['assignedDepartment', 'status', 'updatedAt']) ||
+          // Action 3: Duplicate candidate administrator review
+          incoming().diff(existing()).affectedKeys().hasOnly(['duplicateReviewStatus', 'linkedDuplicateId', 'updatedAt']) ||
+          // Action 4: Combined admin workflow update
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedDepartment', 'resolutionNotes', 'duplicateReviewStatus', 'linkedDuplicateId', 'updatedAt', 'resolvedAt'])
+        );
+      allow delete: if isValidId(issueId) && existing().dataOrigin == 'sample';
+    }
+
+    // Departments collection
+    match /departments/{departmentId} {
+      allow get: if isValidId(departmentId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidId(departmentId) &&
+        isValidDepartmentDoc(incoming()) &&
+        incoming().id == departmentId &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(departmentId) &&
+        isValidDepartmentDoc(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().name == existing().name &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['leadTitle', 'slaHours', 'coverageAreas', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Immutable operational audit history (sample seeder cleanup allowed only for Workspace Seeder entries)
+    match /issueHistory/{historyId} {
+      allow get: if isValidId(historyId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidId(historyId) &&
+        isValidHistoryEntry(incoming()) &&
+        incoming().id == historyId &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/issues/$(incoming().issueId));
+      allow update: if false;
+      allow delete: if isValidId(historyId) && existing().actorLabel == 'Workspace Seeder';
+    }
+
+    // Operational notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().id == notificationId &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/issues/$(incoming().issueId));
+      allow update: if isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().issueId == existing().issueId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notificationId) && (existing().read == true || existing().id.matches('^notif_sample_.*'));
+    }
+
+    // Workspace seeding state guard
+    match /system/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create, update: if isValidId(docId) &&
+        docId == 'workspace' &&
+        isValidSystemState(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

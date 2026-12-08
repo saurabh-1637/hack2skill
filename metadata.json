@@ -1,0 +1,6 @@
+{
+  "name": "CampusMind — Intelligent Campus Operations Platform",
+  "description": "Transforming Campus Problems into Intelligent Decisions. Intelligent campus infrastructure reporting, AI triage, department operations, and analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

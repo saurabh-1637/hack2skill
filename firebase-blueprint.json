@@ -1,0 +1,369 @@
+{
+  "entities": {
+    "Issue": {
+      "title": "Issue",
+      "description": "Campus operational issue report with AI or deterministic triage metadata",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique issue identifier",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Short descriptive issue title",
+          "minLength": 5,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed problem description",
+          "minLength": 15,
+          "maxLength": 2500
+        },
+        "location": {
+          "type": "string",
+          "description": "Campus building or room location",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Infrastructure",
+            "Electricity",
+            "Internet and Wi-Fi",
+            "Classroom equipment",
+            "Laboratory",
+            "Cleaning",
+            "Safety",
+            "Other"
+          ]
+        },
+        "reportedCategory": {
+          "type": "string",
+          "enum": [
+            "Infrastructure",
+            "Electricity",
+            "Internet and Wi-Fi",
+            "Classroom equipment",
+            "Laboratory",
+            "Cleaning",
+            "Safety",
+            "Other"
+          ]
+        },
+        "urgency": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High", "Critical"]
+        },
+        "affectedScope": {
+          "type": "string",
+          "enum": [
+            "Individual",
+            "Classroom / Lab",
+            "Entire Floor",
+            "Whole Building / Campus"
+          ]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High", "Critical"]
+        },
+        "priorityScore": {
+          "type": "number"
+        },
+        "priorityRationale": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Submitted",
+            "Under Review",
+            "Assigned",
+            "In Progress",
+            "Resolved",
+            "Closed"
+          ]
+        },
+        "assignedDepartment": {
+          "type": "string",
+          "enum": [
+            "IT Support",
+            "Electrical Maintenance",
+            "Infrastructure",
+            "Housekeeping",
+            "Laboratory Management",
+            "Administration"
+          ]
+        },
+        "recommendedDepartment": {
+          "type": "string",
+          "enum": [
+            "IT Support",
+            "Electrical Maintenance",
+            "Infrastructure",
+            "Housekeeping",
+            "Laboratory Management",
+            "Administration"
+          ]
+        },
+        "aiSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "aiRecommendation": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "analysisSource": {
+          "type": "string",
+          "enum": ["gemini", "fallback"]
+        },
+        "duplicateCandidates": {
+          "type": "array",
+          "description": "Potential duplicate issue summaries awaiting admin review"
+        },
+        "duplicateReviewStatus": {
+          "type": "string",
+          "enum": ["none", "pending_review", "confirmed_unique", "linked_duplicate"]
+        },
+        "linkedDuplicateId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "resolutionNotes": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "attachmentName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "attachmentMimeType": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "dataOrigin": {
+          "type": "string",
+          "enum": ["user", "sample"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "resolvedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "location",
+        "category",
+        "reportedCategory",
+        "urgency",
+        "affectedScope",
+        "priority",
+        "priorityScore",
+        "priorityRationale",
+        "status",
+        "assignedDepartment",
+        "recommendedDepartment",
+        "aiSummary",
+        "aiRecommendation",
+        "analysisSource",
+        "duplicateCandidates",
+        "duplicateReviewStatus",
+        "resolutionNotes",
+        "dataOrigin",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Department": {
+      "title": "Department",
+      "description": "Campus operational department workspace configuration",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "enum": [
+            "IT Support",
+            "Electrical Maintenance",
+            "Infrastructure",
+            "Housekeeping",
+            "Laboratory Management",
+            "Administration"
+          ]
+        },
+        "leadTitle": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "slaHours": {
+          "type": "number"
+        },
+        "coverageAreas": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "leadTitle", "slaHours", "coverageAreas", "updatedAt"]
+    },
+    "IssueHistory": {
+      "title": "IssueHistory",
+      "description": "Immutable operational audit trail entry for an issue",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "issueId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "fromStatus": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "toStatus": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "actorLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "issueId", "action", "note", "actorLabel", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Operational alert generated for department routing or critical priority issues",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "issueId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "message": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 400
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warning", "critical"]
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "issueId", "title", "message", "severity", "department", "read", "createdAt"]
+    },
+    "SystemState": {
+      "title": "SystemState",
+      "description": "Guard document tracking whether demonstration seed data was initialized",
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "boolean"
+        },
+        "sampleCount": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["seeded", "sampleCount", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/issues/{issueId}": {
+      "schema": { "$ref": "#/entities/Issue" },
+      "description": "Campus operational issue reports"
+    },
+    "/departments/{departmentId}": {
+      "schema": { "$ref": "#/entities/Department" },
+      "description": "Campus operational departments and SLA targets"
+    },
+    "/issueHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/IssueHistory" },
+      "description": "Audit trail of status changes, assignments, and duplicate reviews"
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Operational notifications for critical issues and routing"
+    },
+    "/system/{docId}": {
+      "schema": { "$ref": "#/entities/SystemState" },
+      "description": "Workspace initialization state"
+    }
+  }
+}
