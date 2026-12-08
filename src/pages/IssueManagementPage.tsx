@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpDown, GitMerge, Search } from 'lucide-react';
+import { ArrowUpDown, Download, GitMerge, Search } from 'lucide-react';
 import {
   CATEGORIES,
   DEPARTMENTS,
@@ -7,6 +7,7 @@ import {
   URGENCY_LEVELS,
   type CampusIssue,
 } from '../types/campus';
+import { serializeIssuesToCsv } from '../utils/issueFormatting';
 import { DataOriginLabel, PriorityLabel, StatusLabel } from '../components/StatusIndicator';
 
 interface IssueManagementPageProps {
@@ -75,6 +76,19 @@ export function IssueManagementPage({ issues, onSelectIssue }: IssueManagementPa
     setSortBy('newest');
   }
 
+  function handleExportCsv() {
+    const csv = serializeIssuesToCsv(filteredIssues);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `campusmind-issues-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-5">
       {/* Filter Controls */}
@@ -82,7 +96,7 @@ export function IssueManagementPage({ issues, onSelectIssue }: IssueManagementPa
         <div className="flex flex-col md:flex-row gap-3">
           <div className="relative flex-1">
             <Search
-              className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -95,7 +109,7 @@ export function IssueManagementPage({ issues, onSelectIssue }: IssueManagementPa
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="sort-issues" className="text-xs font-medium text-slate-600 sr-only">
               Sort issues
             </label>
@@ -119,6 +133,16 @@ export function IssueManagementPage({ issues, onSelectIssue }: IssueManagementPa
               className="neo-btn px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-700 cursor-pointer whitespace-nowrap"
             >
               Reset Filters
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={filteredIssues.length === 0}
+              className="neo-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-medium text-indigo-700 cursor-pointer whitespace-nowrap disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Export CSV</span>
             </button>
           </div>
         </div>
@@ -238,14 +262,7 @@ export function IssueManagementPage({ issues, onSelectIssue }: IssueManagementPa
                   <tr
                     key={issue.id}
                     onClick={() => onSelectIssue(issue)}
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onSelectIssue(issue);
-                      }
-                    }}
-                    className="hover:bg-indigo-50/40 focus-visible:bg-indigo-50/50 focus-visible:outline-none transition-colors cursor-pointer"
+                    className="hover:bg-indigo-50/40 focus-within:bg-indigo-50/50 transition-colors cursor-pointer"
                   >
                     <td className="py-3 px-4 max-w-sm">
                       <div className="flex items-center gap-2 text-[11px] text-slate-500 mb-0.5">
@@ -262,7 +279,16 @@ export function IssueManagementPage({ issues, onSelectIssue }: IssueManagementPa
                           </>
                         )}
                       </div>
-                      <p className="font-semibold text-slate-900 truncate">{issue.title}</p>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectIssue(issue);
+                        }}
+                        className="font-semibold text-slate-900 hover:text-indigo-700 truncate block max-w-full text-left cursor-pointer"
+                      >
+                        {issue.title}
+                      </button>
                     </td>
                     <td className="py-3 px-3 text-slate-700">
                       <p className="font-medium">{issue.location}</p>

@@ -28,6 +28,10 @@ import type {
   OperationalNotification,
   UrgencyLevel,
 } from '../types/campus';
+import {
+  buildIssueNotificationPayload,
+  buildIssueUpdateAuditSummary,
+} from '../utils/issueFormatting';
 
 export function useCampusOperations() {
   const [issues, setIssues] = useState<CampusIssue[]>([]);
@@ -165,33 +169,21 @@ export function useCampusOperations() {
 
       setIssues((prev) => [createdIssue, ...prev]);
       setHistory((prev) => [newHistoryEntry, ...prev]);
-      if (
-        createdIssue.priority === 'Critical' ||
-        createdIssue.priority === 'High' ||
-        createdIssue.duplicateCandidates.length > 0
-      ) {
-        const newNotif: OperationalNotification = {
-          id: generateSafeId('notif'),
-          issueId,
-          title:
-            createdIssue.priority === 'Critical'
-              ? `Critical Issue: ${createdIssue.title}`.slice(0, 140)
-              : createdIssue.duplicateCandidates.length > 0
-                ? `Potential Duplicate Flagged: ${createdIssue.title}`.slice(0, 140)
-                : `High Priority Routing: ${createdIssue.title}`.slice(0, 140),
-          message: `${createdIssue.location} routed to ${createdIssue.assignedDepartment} (Score ${createdIssue.priorityScore}/100).`.slice(
-            0,
-            400
-          ),
-          severity:
-            createdIssue.priority === 'Critical'
-              ? 'critical'
-              : 'warning',
-          department: createdIssue.assignedDepartment,
-          read: false,
-          createdAt: nowIso,
-        };
-        setNotifications((prev) => [newNotif, ...prev]);
+      const notificationPayload = buildIssueNotificationPayload({
+        id: generateSafeId('notif'),
+        issueId,
+        title: createdIssue.title,
+        location: createdIssue.location,
+        priority: createdIssue.priority,
+        priorityScore: createdIssue.priorityScore,
+        assignedDepartment: createdIssue.assignedDepartment,
+        hasDuplicates: createdIssue.duplicateCandidates.length > 0,
+      });
+      if (notificationPayload) {
+        setNotifications((prev) => [
+          { ...notificationPayload, createdAt: nowIso },
+          ...prev,
+        ]);
       }
 
       return createdIssue;
@@ -235,21 +227,15 @@ export function useCampusOperations() {
       const nowIso = new Date().toISOString();
       const resolvedMark =
         params.nextStatus === 'Resolved' || params.nextStatus === 'Closed';
-      const changes: string[] = [];
-      if (params.issue.status !== params.nextStatus) {
-        changes.push(`Status: ${params.issue.status} → ${params.nextStatus}`);
-      }
-      if (params.issue.assignedDepartment !== params.nextDepartment) {
-        changes.push(`Department: ${params.issue.assignedDepartment} → ${params.nextDepartment}`);
-      }
-      if (params.duplicateReviewStatus === 'linked_duplicate' && params.linkedDuplicateId) {
-        changes.push(`Linked duplicate of ${params.linkedDuplicateId}`);
-      } else if (params.duplicateReviewStatus === 'confirmed_unique') {
-        changes.push('Duplicate candidate dismissed (confirmed unique)');
-      }
-      if (params.resolutionNotes.trim()) {
-        changes.push(`Notes: ${params.resolutionNotes.trim()}`);
-      }
+      const audit = buildIssueUpdateAuditSummary({
+        previousStatus: params.issue.status,
+        nextStatus: params.nextStatus,
+        previousDepartment: params.issue.assignedDepartment,
+        nextDepartment: params.nextDepartment,
+        resolutionNotes: params.resolutionNotes,
+        duplicateReviewStatus: params.duplicateReviewStatus,
+        linkedDuplicateId: params.linkedDuplicateId,
+      });
 
       setIssues((prev) =>
         prev.map((item) => {
@@ -275,16 +261,11 @@ export function useCampusOperations() {
         {
           id: generateSafeId('hist'),
           issueId: params.issue.id,
-          action:
-            params.issue.status !== params.nextStatus
-              ? `Transitioned to ${params.nextStatus}`
-              : params.issue.assignedDepartment !== params.nextDepartment
-                ? 'Department Reassigned'
-                : 'Operational Update',
+          action: audit.action,
           fromStatus: params.issue.status,
           toStatus: params.nextStatus,
           department: params.nextDepartment,
-          note: changes.join(' · ') || 'Updated issue details',
+          note: audit.note,
           actorLabel: params.actorLabel ?? 'Operations Admin',
           createdAt: nowIso,
         },

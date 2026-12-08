@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { IssueDetailModal } from '../src/components/IssueDetailModal.tsx';
 import { AppShell } from '../src/layouts/AppShell.tsx';
 import { AiIntelligencePage } from '../src/pages/AiIntelligencePage.tsx';
+import { CampusAnalyticsPage } from '../src/pages/CampusAnalyticsPage.tsx';
 import { DepartmentOperationsPage } from '../src/pages/DepartmentOperationsPage.tsx';
 import { IssueManagementPage } from '../src/pages/IssueManagementPage.tsx';
 import { OverviewPage } from '../src/pages/OverviewPage.tsx';
@@ -385,5 +386,78 @@ describe('CampusMind Frontend Components', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'iss_test_1' }));
     expect(onSelectIssue).toHaveBeenCalledWith(MOCK_ISSUES[0]);
+  });
+
+  it('renders CampusAnalyticsPage SLA insights, recurring clusters, and Inspect Latest callback', () => {
+    const onSelectIssue = vi.fn();
+    const clusteredIssues: CampusIssue[] = [
+      MOCK_ISSUES[0],
+      {
+        ...MOCK_ISSUES[0],
+        id: 'iss_cluster_2',
+        title: 'Library 3rd floor Eduroam disconnects again',
+        dataOrigin: 'sample',
+      },
+      MOCK_ISSUES[1],
+    ];
+
+    render(
+      <CampusAnalyticsPage
+        issues={clusteredIssues}
+        departments={MOCK_DEPTS}
+        onSelectIssue={onSelectIssue}
+      />
+    );
+
+    expect(screen.getByText(/SLA & Resolution Pace/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 reports \(2 open\)/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /inspect latest/i }));
+    expect(onSelectIssue).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /user submitted only/i }));
+    expect(
+      screen.getByText(/no multi-report clusters detected in this dataset scope yet/i)
+    ).toBeInTheDocument();
+  });
+
+  it('triggers safe CSV download from IssueManagementPage and renders skip link in AppShell', () => {
+    const createObjectURLMock = vi.fn(() => 'blob:mock-url');
+    const revokeObjectURLMock = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: createObjectURLMock,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: revokeObjectURLMock,
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    render(<IssueManagementPage issues={MOCK_ISSUES} onSelectIssue={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /export csv/i }));
+    expect(createObjectURLMock).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:mock-url');
+
+    render(
+      <AppShell
+        activeView="overview"
+        onNavigate={vi.fn()}
+        onRefresh={vi.fn()}
+        refreshing={false}
+        notifications={[]}
+        onDismissNotification={vi.fn()}
+      >
+        <div>Body</div>
+      </AppShell>
+    );
+    expect(screen.getByRole('link', { name: /skip to main content/i })).toHaveAttribute(
+      'href',
+      '#main-content'
+    );
   });
 });

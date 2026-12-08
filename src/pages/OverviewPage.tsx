@@ -24,6 +24,7 @@ import {
   computeDepartmentStats,
   computeLocationHotspots,
 } from '../utils/analytics';
+import { CHART_TOOLTIP_STYLE } from '../utils/issueFormatting';
 import { DataOriginLabel, PriorityLabel, StatusLabel } from '../components/StatusIndicator';
 
 interface OverviewPageProps {
@@ -88,6 +89,7 @@ export function OverviewPage({
             <button
               key={tab.id}
               type="button"
+              aria-pressed={originFilter === tab.id}
               onClick={() => setOriginFilter(tab.id)}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                 originFilter === tab.id
@@ -201,14 +203,7 @@ export function OverviewPage({
                       tickFormatter={(v: string) => (v.length > 12 ? `${v.slice(0, 11)}…` : v)}
                     />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#475569' }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'rgba(255,255,255,0.96)',
-                        border: '1px solid #e2e8f0',
-                        borderRadius: '12px',
-                        fontSize: '12px',
-                      }}
-                    />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="open" name="Open" stackId="a" fill="#4f46e5" radius={[0, 0, 4, 4]} />
                     <Bar dataKey="resolved" name="Resolved" stackId="a" fill="#94a3b8" radius={[4, 4, 0, 0]} />
                   </BarChart>
@@ -248,14 +243,7 @@ export function OverviewPage({
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                     <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#475569' }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#475569' }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'rgba(255,255,255,0.96)',
-                        border: '1px solid #e2e8f0',
-                        borderRadius: '12px',
-                        fontSize: '12px',
-                      }}
-                    />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Area
                       type="monotone"
                       dataKey="submitted"
@@ -443,7 +431,7 @@ export function OverviewPage({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-slate-800">{entry.action}</span>
-                        <span className="font-mono-data text-[11px] text-slate-400 inline-flex items-center gap-1">
+                        <span className="font-mono-data text-[11px] text-slate-500 inline-flex items-center gap-1">
                           <Clock className="w-3 h-3" aria-hidden="true" />
                           {new Date(entry.createdAt).toLocaleDateString()}
                         </span>

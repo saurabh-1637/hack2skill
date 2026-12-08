@@ -27,6 +27,10 @@ import type {
   OperationalNotification,
 } from '../types/campus';
 import { FIELD_LIMITS } from '../types/campus';
+import {
+  buildIssueNotificationPayload,
+  buildIssueUpdateAuditSummary,
+} from '../utils/issueFormatting';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -279,30 +283,20 @@ export async function createIssueRecord(params: {
     createdAt: serverTimestamp(),
   });
 
-  if (issue.priority === 'Critical' || issue.priority === 'High' || issue.duplicateCandidates.length > 0) {
-    const notifId = generateSafeId('notif');
-    const notifRef = doc(db, 'notifications', notifId);
-    batch.set(notifRef, {
-      id: notifId,
-      issueId: issue.id,
-      title:
-        issue.priority === 'Critical'
-          ? `Critical Issue: ${issue.title}`.slice(0, 140)
-          : issue.duplicateCandidates.length > 0
-            ? `Potential Duplicate Flagged: ${issue.title}`.slice(0, 140)
-            : `High Priority Routing: ${issue.title}`.slice(0, 140),
-      message: `${issue.location} routed to ${issue.assignedDepartment} (Score ${issue.priorityScore}/100).`.slice(
-        0,
-        400
-      ),
-      severity:
-        issue.priority === 'Critical'
-          ? 'critical'
-          : issue.priority === 'High' || issue.duplicateCandidates.length > 0
-            ? 'warning'
-            : 'info',
-      department: issue.assignedDepartment,
-      read: false,
+  const notificationPayload = buildIssueNotificationPayload({
+    id: generateSafeId('notif'),
+    issueId: issue.id,
+    title: issue.title,
+    location: issue.location,
+    priority: issue.priority,
+    priorityScore: issue.priorityScore,
+    assignedDepartment: issue.assignedDepartment,
+    hasDuplicates: issue.duplicateCandidates.length > 0,
+  });
+
+  if (notificationPayload) {
+    batch.set(doc(db, 'notifications', notificationPayload.id), {
+      ...notificationPayload,
       createdAt: serverTimestamp(),
     });
   }
@@ -355,35 +349,24 @@ export async function updateIssueWorkflow(params: {
 
   batch.update(issueRef, updates);
 
-  const changes: string[] = [];
-  if (params.previousStatus !== params.nextStatus) {
-    changes.push(`Status: ${params.previousStatus} → ${params.nextStatus}`);
-  }
-  if (params.previousDepartment !== params.nextDepartment) {
-    changes.push(`Department: ${params.previousDepartment} → ${params.nextDepartment}`);
-  }
-  if (params.duplicateReviewStatus === 'linked_duplicate' && params.linkedDuplicateId) {
-    changes.push(`Linked duplicate of ${params.linkedDuplicateId}`);
-  } else if (params.duplicateReviewStatus === 'confirmed_unique') {
-    changes.push('Duplicate candidate dismissed (confirmed unique)');
-  }
-  if (params.resolutionNotes.trim()) {
-    changes.push(`Notes: ${params.resolutionNotes.trim()}`);
-  }
+  const audit = buildIssueUpdateAuditSummary({
+    previousStatus: params.previousStatus,
+    nextStatus: params.nextStatus,
+    previousDepartment: params.previousDepartment,
+    nextDepartment: params.nextDepartment,
+    resolutionNotes: params.resolutionNotes,
+    duplicateReviewStatus: params.duplicateReviewStatus,
+    linkedDuplicateId: params.linkedDuplicateId,
+  });
 
   batch.set(historyRef, {
     id: historyId,
     issueId: params.issueId,
-    action:
-      params.previousStatus !== params.nextStatus
-        ? `Transitioned to ${params.nextStatus}`
-        : params.previousDepartment !== params.nextDepartment
-          ? 'Department Reassigned'
-          : 'Operational Update',
+    action: audit.action,
     fromStatus: params.previousStatus,
     toStatus: params.nextStatus,
     department: params.nextDepartment,
-    note: (changes.join(' · ') || 'Updated issue details').slice(0, FIELD_LIMITS.historyNoteMax),
+    note: audit.note,
     actorLabel: params.actorLabel ?? 'Operations Admin',
     createdAt: serverTimestamp(),
   });

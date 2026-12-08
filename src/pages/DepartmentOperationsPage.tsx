@@ -97,6 +97,7 @@ export function DepartmentOperationsPage({
             <button
               key={deptName}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => setSelectedDept(deptName)}
               className={`rounded-2xl p-3.5 text-left transition-all cursor-pointer ${
                 isSelected ? 'neo-btn-primary text-white' : 'neo-surface hover:bg-white'

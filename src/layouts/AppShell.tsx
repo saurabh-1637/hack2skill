@@ -119,6 +119,15 @@ export function AppShell({
 
   return (
     <div className="min-h-screen campus-backdrop text-slate-900 flex flex-col lg:flex-row">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 neo-btn-primary px-4 py-2 rounded-xl text-xs font-semibold"
+      >
+        Skip to main content
+      </a>
+      <div className="sr-only" aria-live="polite">
+        Active workspace section: {activeTitle}
+      </div>
       {/* Desktop Floating Glass Sidebar */}
       <aside
         aria-label="CampusMind Navigation"
@@ -367,7 +376,11 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-4 pb-10 max-w-[1440px] w-full mx-auto">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 px-4 sm:px-6 lg:px-8 py-4 pb-10 max-w-[1440px] w-full mx-auto focus:outline-none"
+        >
           {children}
         </main>
       </div>

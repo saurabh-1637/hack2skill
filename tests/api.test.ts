@@ -168,4 +168,45 @@ describe('CampusMind Express API Endpoints', () => {
     expect(notFound.status).toBe(404);
     expect(notFound.body.error).toBe('API endpoint not found.');
   });
+
+  it('sets hardened security headers and masks internal 500 exceptions cleanly', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const prodApp = createApp();
+
+    const healthRes = await request(prodApp).get('/api/health');
+    expect(healthRes.status).toBe(200);
+    expect(healthRes.headers['x-powered-by']).toBeUndefined();
+    expect(healthRes.headers['x-content-type-options']).toBe('nosniff');
+    expect(healthRes.headers['permissions-policy']).toBe(
+      'camera=(), microphone=(), geolocation=()'
+    );
+    expect(healthRes.headers['content-security-policy']).toContain("script-src 'self'");
+    expect(healthRes.headers['content-security-policy']).toContain('frame-ancestors *');
+
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { errorHandler } = await import('../server/middleware/errorHandler.ts');
+    let statusCode = 0;
+    let body: unknown;
+    errorHandler(
+      new Error('SENSITIVE_DB_CONNECTION_STRING_LEAK'),
+      {} as never,
+      {
+        status(code: number) {
+          statusCode = code;
+          return this;
+        },
+        json(payload: unknown) {
+          body = payload;
+          return this;
+        },
+      } as never,
+      vi.fn()
+    );
+    expect(statusCode).toBe(500);
+    expect(JSON.stringify(body)).not.toContain('SENSITIVE_DB_CONNECTION_STRING_LEAK');
+    expect(body).toEqual({
+      error: 'An internal server error occurred while processing the request.',
+    });
+    consoleSpy.mockRestore();
+  });
 });

@@ -37,16 +37,15 @@ export default defineConfig(() => {
     build: {
       rollupOptions: {
         output: {
-          manualChunks(id: string) {
-            if (!id.includes('node_modules')) return;
+          manualChunks(id: string): string | undefined {
+            if (!id.includes('node_modules')) return undefined;
             if (id.includes('/firebase/') || id.includes('/@firebase/')) {
               return 'vendor-firebase';
             }
-            if (
-              id.includes('/recharts/') ||
-              id.includes('/d3-') ||
-              id.includes('/victory-vendor/')
-            ) {
+            if (id.includes('/d3-')) {
+              return 'vendor-d3';
+            }
+            if (id.includes('/recharts/') || id.includes('/victory-vendor/')) {
               return 'vendor-charts';
             }
             if (id.includes('/motion/') || id.includes('/framer-motion/')) {
@@ -62,6 +61,7 @@ export default defineConfig(() => {
             ) {
               return 'vendor-react';
             }
+            return undefined;
           },
         },
       },

@@ -13,11 +13,13 @@ import {
 import { AlertCircle, MapPin, Repeat } from 'lucide-react';
 import type { CampusIssue, DepartmentConfig } from '../types/campus';
 import {
+  computeCampusMetrics,
   computeCategoryBreakdown,
   computeDailyTrends,
   computeDepartmentStats,
   computeLocationHotspots,
 } from '../utils/analytics';
+import { CHART_TOOLTIP_STYLE } from '../utils/issueFormatting';
 
 interface CampusAnalyticsPageProps {
   issues: CampusIssue[];
@@ -79,6 +81,12 @@ export function CampusAnalyticsPage({
       .sort((a, b) => b.count - a.count);
   }, [scopedIssues]);
 
+  const summaryMetrics = useMemo(() => computeCampusMetrics(scopedIssues), [scopedIssues]);
+  const totalSlaBreaches = useMemo(
+    () => deptStats.reduce((sum, dept) => sum + dept.slaBreaches, 0),
+    [deptStats]
+  );
+
   const topLocation = locationHotspots[0];
   const topCategory = categoryBreakdown[0];
   const busiestDept = [...deptStats].sort((a, b) => b.openTotal - a.openTotal)[0];
@@ -98,6 +106,7 @@ export function CampusAnalyticsPage({
         <div className="flex items-center gap-1 p-1 neo-inset rounded-xl self-start sm:self-auto">
           <button
             type="button"
+            aria-pressed={originScope === 'all'}
             onClick={() => setOriginScope('all')}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer ${
               originScope === 'all' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
@@ -107,6 +116,7 @@ export function CampusAnalyticsPage({
           </button>
           <button
             type="button"
+            aria-pressed={originScope === 'user'}
             onClick={() => setOriginScope('user')}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer ${
               originScope === 'user' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
@@ -124,7 +134,7 @@ export function CampusAnalyticsPage({
       ) : (
         <>
           {/* Derived Operational Insights */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             <div className="neo-surface rounded-2xl p-4 space-y-1">
               <p className="text-xs text-slate-500">Most Problematic Building</p>
               <p className="text-base font-display font-bold text-slate-900 truncate">
@@ -160,6 +170,19 @@ export function CampusAnalyticsPage({
                   : 'No workload data'}
               </p>
             </div>
+
+            <div className="neo-surface rounded-2xl p-4 space-y-1">
+              <p className="text-xs text-slate-500">SLA &amp; Resolution Pace</p>
+              <p className="text-base font-display font-bold text-slate-900 truncate">
+                {totalSlaBreaches} open SLA {totalSlaBreaches === 1 ? 'breach' : 'breaches'}
+              </p>
+              <p className="text-xs font-mono-data text-slate-600">
+                Avg resolution:{' '}
+                {summaryMetrics.avgResolutionHours !== null
+                  ? `${summaryMetrics.avgResolutionHours}h`
+                  : 'No closed timestamps'}
+              </p>
+            </div>
           </div>
 
           {/* Charts */}
@@ -178,14 +201,7 @@ export function CampusAnalyticsPage({
                       tick={{ fontSize: 11, fill: '#475569' }}
                     />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#475569' }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'rgba(255,255,255,0.96)',
-                        border: '1px solid #e2e8f0',
-                        borderRadius: '12px',
-                        fontSize: '12px',
-                      }}
-                    />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="pending" name="Pending" stackId="w" fill="#6366e1" />
                     <Bar dataKey="inProgress" name="In Progress" stackId="w" fill="#f59e0b" />
                     <Bar dataKey="resolved" name="Resolved" stackId="w" fill="#10b981" radius={[4, 4, 0, 0]} />
@@ -226,14 +242,7 @@ export function CampusAnalyticsPage({
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                     <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#475569' }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#475569' }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'rgba(255,255,255,0.96)',
-                        border: '1px solid #e2e8f0',
-                        borderRadius: '12px',
-                        fontSize: '12px',
-                      }}
-                    />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Line
                       type="monotone"
                       dataKey="unresolved"
@@ -318,7 +327,7 @@ export function CampusAnalyticsPage({
 
               {recurringClusters.length === 0 ? (
                 <div className="py-8 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
-                  <AlertCircle className="w-5 h-5 text-slate-400" aria-hidden="true" />
+                  <AlertCircle className="w-5 h-5 text-slate-500" aria-hidden="true" />
                   <span>No multi-report clusters detected in this dataset scope yet.</span>
                 </div>
               ) : (
